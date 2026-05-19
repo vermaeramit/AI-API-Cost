@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI API Price Calculator (₹)</title>
+<style>
+  :root{
+    /* Enterprise palette — light theme, deep-indigo brand */
+    --bg:#f4f6fb;
+    --surface:#ffffff;
+    --surface-2:#f8fafc;
+    --surface-3:#f1f4f9;
+    --border:#e2e8f0;
+    --border-strong:#cbd5e1;
+    --text:#0f172a;
+    --text-2:#334155;
+    --muted:#64748b;
+    --brand:#1e40af;          /* deep indigo */
+    --brand-600:#1d4ed8;
+    --brand-700:#1e3a8a;
+    --brand-tint:#eef2ff;
+    --brand-tint-2:#e0e7ff;
+    --success:#047857;        /* used for ₹ totals */
+    --success-tint:#ecfdf5;
+    --danger:#b91c1c;
+    --warn:#b45309;
+    --focus:0 0 0 3px rgba(30,64,175,.18);
+    --shadow-sm:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06);
+    --shadow-md:0 4px 6px -1px rgba(15,23,42,.05),0 2px 4px -2px rgba(15,23,42,.04);
+    --radius:10px;
+    --radius-sm:6px;
+  }
+  *{box-sizing:border-box}
+  html,body{font-feature-settings:"cv11","ss01","tnum"}
+  body{
+    margin:0;
+    font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- App bar ---------- */
+  header{
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    box-shadow:var(--shadow-sm);
+    padding:14px 24px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    position:sticky;top:0;z-index:10;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand-mark{
+    width:32px;height:32px;border-radius:8px;
+    background:linear-gradient(135deg,var(--brand) 0%,var(--brand-700) 100%);
+    display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;
+    box-shadow:inset 0 -1px 0 rgba(0,0,0,.15);
+  }
+  header h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;color:var(--text)}
+  header .subtitle{font-size:12px;color:var(--muted);margin-left:2px}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;
+    background:var(--brand-tint);color:var(--brand-700);
+    padding:3px 9px;border-radius:999px;
+    font-size:11px;font-weight:500;letter-spacing:.02em;
+    border:1px solid var(--brand-tint-2);
+  }
+  .pill.neutral{background:var(--surface-3);color:var(--muted);border-color:var(--border)}
+  .pill.success{background:var(--success-tint);color:var(--success);border-color:#a7f3d0}
+
+  .rate{
+    margin-left:auto;display:flex;align-items:center;gap:10px;
+    background:var(--surface-2);border:1px solid var(--border);
+    padding:6px 12px;border-radius:8px;font-size:13px;color:var(--text-2);
+  }
+  .rate b{color:var(--brand);font-weight:600;font-variant-numeric:tabular-nums}
+  .rate small{color:var(--muted);font-size:11px}
+
+  /* ---------- Buttons ---------- */
+  button{
+    background:var(--brand);color:#fff;border:1px solid var(--brand);
+    padding:8px 14px;border-radius:var(--radius-sm);
+    font-weight:500;font-size:13px;cursor:pointer;
+    transition:background .12s,box-shadow .12s,transform .04s;
+    font-family:inherit;
+  }
+  button:hover{background:var(--brand-600);border-color:var(--brand-600)}
+  button:active{transform:translateY(1px)}
+  button:focus-visible{outline:none;box-shadow:var(--focus)}
+  button.ghost{background:var(--surface);color:var(--text-2);border-color:var(--border-strong)}
+  button.ghost:hover{background:var(--surface-3);color:var(--text)}
+  button.danger{background:var(--danger);border-color:var(--danger)}
+  button.danger:hover{background:#991b1b;border-color:#991b1b}
+
+  /* ---------- Layout ---------- */
+  main{
+    display:grid;grid-template-columns:1fr 1fr;gap:18px;
+    padding:24px;max-width:1320px;margin:0 auto;
+  }
+  @media (max-width:920px){main{grid-template-columns:1fr;padding:16px}}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:20px;
+    box-shadow:var(--shadow-sm);
+  }
+  .card h2{
+    margin:0 0 16px;font-size:14px;font-weight:600;
+    display:flex;align-items:center;gap:10px;
+    color:var(--text);letter-spacing:-.005em;
+  }
+
+  /* ---------- Form controls ---------- */
+  label{
+    display:block;font-size:11px;font-weight:500;
+    color:var(--muted);margin:14px 0 6px;
+    text-transform:uppercase;letter-spacing:.05em;
+  }
+  select,input{
+    width:100%;background:var(--surface);color:var(--text);
+    border:1px solid var(--border-strong);border-radius:var(--radius-sm);
+    padding:9px 11px;font-size:14px;font-family:inherit;
+    transition:border-color .12s,box-shadow .12s;
+    font-variant-numeric:tabular-nums;
+  }
+  select:hover,input:hover{border-color:#94a3b8}
+  select:focus,input:focus{outline:none;border-color:var(--brand);box-shadow:var(--focus)}
+  input[type=number]{appearance:textfield}
+  input::placeholder{color:#94a3b8}
+
+  .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .row.two{grid-template-columns:1fr 1fr}
+  .row.three{grid-template-columns:1fr 1fr 1fr}
+
+  /* ---------- Segmented control ---------- */
+  .ctxtoggle{
+    display:flex;gap:0;margin-top:4px;
+    background:var(--surface-3);border:1px solid var(--border);
+    border-radius:var(--radius-sm);padding:3px;
+  }
+  .ctxtoggle button{
+    flex:1;background:transparent;color:var(--muted);
+    border:1px solid transparent;font-weight:500;font-size:13px;
+    padding:6px 10px;border-radius:4px;box-shadow:none;
+  }
+  .ctxtoggle button:hover{background:transparent;color:var(--text-2);border-color:transparent}
+  .ctxtoggle button.active{
+    background:var(--surface);color:var(--brand);border-color:var(--border);
+    box-shadow:0 1px 2px rgba(15,23,42,.05);font-weight:600;
+  }
+  .ctxtoggle button:disabled{opacity:.35;cursor:not-allowed}
+
+  /* ---------- Breakdown / totals ---------- */
+  .breakdown{
+    margin-top:18px;padding:14px 16px;
+    background:var(--surface-2);border:1px solid var(--border);
+    border-radius:var(--radius-sm);font-size:13px;
+  }
+  .breakdown .line{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:5px 0;color:var(--muted);gap:12px;
+  }
+  .breakdown .line b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .breakdown .total{
+    display:flex;justify-content:space-between;align-items:center;
+    padding-top:10px;margin-top:8px;
+    border-top:1px solid var(--border);font-size:14px;color:var(--text-2);
+  }
+  .breakdown .total .inr{
+    color:var(--success);font-weight:700;font-size:20px;
+    letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  }
+
+  .actions{display:flex;gap:10px;margin-top:14px}
+
+  /* ---------- Session ---------- */
+  .session{
+    grid-column:1 / -1;background:var(--surface);
+    border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px;box-shadow:var(--shadow-sm);
+  }
+  .session h2{margin:0 0 14px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .session-total{
+    margin-left:auto;color:var(--success);
+    font-size:22px;font-weight:700;letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums;
+  }
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead tr{background:var(--surface-2)}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border)}
+  th{
+    color:var(--muted);font-weight:500;font-size:11px;
+    text-transform:uppercase;letter-spacing:.06em;
+    border-bottom:1px solid var(--border-strong);
+  }
+  td{color:var(--text-2)}
+  tbody tr{transition:background .1s}
+  tbody tr:hover{background:var(--surface-2)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+  td.num b{color:var(--success);font-weight:600}
+  tr.empty td{text-align:center;color:var(--muted);padding:28px;font-style:italic}
+
+  .x{
+    background:transparent;color:var(--muted);border:0;
+    cursor:pointer;font-size:18px;padding:2px 8px;border-radius:4px;
+    transition:background .1s,color .1s;
+  }
+  .x:hover{color:var(--danger);background:#fef2f2}
+
+  .hint{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4}
+  .hint b{color:var(--text-2);font-weight:500}
+
+  .unitchip{
+    display:inline-block;background:var(--surface-3);color:var(--text-2);
+    padding:2px 8px;border-radius:4px;font-size:10px;
+    margin-left:6px;font-weight:500;letter-spacing:.02em;
+    border:1px solid var(--border);text-transform:lowercase;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">₹</div>
+    <div>
+      <h1>AI API Cost Console</h1>
+      <div class="subtitle">Voice bot &amp; per-call pricing · multi-provider</div>
+    </div>
+  </div>
+  <span class="pill neutral">All totals in INR (₹)</span>
+  <div class="rate" id="rateBox">
+    <span>1 USD = <b id="rateVal">…</b> ₹</span>
+    <small id="rateMeta">fetching…</small>
+    <button class="ghost" id="refreshRate" title="Refresh exchange rate" style="padding:4px 9px;font-size:14px;line-height:1">↻</button>
+  </div>
+</header>
+
+<main>
+  <!-- Voice Bot Call Cost -->
+  <section class="card" style="grid-column:1 / -1">
+    <h2>Voice Bot · Per-Call Cost <span class="pill">TTS + STT + LLM pipeline</span></h2>
+
+    <div class="row three">
+      <div>
+        <label>Call duration <span class="unitchip">minutes</span></label>
+        <input type="number" id="vbMins" min="0" step="0.5" value="5" />
+      </div>
+      <div>
+        <label>TTS service</label>
+        <select id="vbTts"></select>
+      </div>
+      <div>
+        <label>STT service</label>
+        <select id="vbStt"></select>
+      </div>
+    </div>
+
+    <div class="row three">
+      <div>
+        <label>LLM model</label>
+        <select id="vbLlm"></select>
+      </div>
+      <div>
+        <label>LLM context</label>
+        <div class="ctxtoggle" id="vbCtx">
+          <button data-ctx="short" class="active">Short</button>
+          <button data-ctx="long">Long</button>
+        </div>
+      </div>
+      <div>
+        <label>Cached input % <span class="unitchip">system prompt reuse</span></label>
+        <input type="number" id="vbCachedPct" min="0" max="100" step="5" value="0" />
+      </div>
+    </div>
+
+    <h2 style="margin-top:18px;font-size:13px;color:var(--muted)">Per-minute assumptions</h2>
+    <div class="row three">
+      <div>
+        <label>Customer speech <span class="unitchip">sec / call-min</span></label>
+        <input type="number" id="vbCustSec" min="0" max="60" step="1" value="30" />
+        <div class="hint">How many seconds of each call-minute the customer talks (STT audio).</div>
+      </div>
+      <div>
+        <label>LLM turns per minute</label>
+        <input type="number" id="vbTurns" min="0" step="0.5" value="4" />
+        <div class="hint">A "turn" = one customer utterance + one bot reply.</div>
+      </div>
+      <div>
+        <label>Avg LLM input tokens / turn</label>
+        <input type="number" id="vbInTok" min="0" step="50" value="500" />
+        <div class="hint">System prompt + history + new utterance.</div>
+      </div>
+    </div>
+    <div class="row three">
+      <div>
+        <label>Avg LLM output tokens / turn</label>
+        <input type="number" id="vbOutTok" min="0" step="10" value="80" />
+        <div class="hint">~1–2 sentence reply.</div>
+      </div>
+      <div>
+        <label>Bot speech (TTS) chars/min</label>
+        <input type="number" id="vbTtsOverride" min="0" step="50" placeholder="auto" />
+        <div class="hint" id="vbAutoHint">Auto from LLM output × 4 chars/tok × turns. Override if you have data.</div>
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="ghost" id="vbReset" style="width:100%">Reset to defaults</button>
+      </div>
+    </div>
+
+    <div class="breakdown" id="vbBreak"></div>
+
+    <div class="actions">
+      <button id="vbAdd">Add to session</button>
+    </div>
+  </section>
+
+  <!-- OpenAI -->
+  <section class="card">
+    <h2>OpenAI / ChatGPT <span class="pill">priced in USD → ₹</span></h2>
+
+    <label>Model</label>
+    <select id="oaModel"></select>
+
+    <label>Context</label>
+    <div class="ctxtoggle" id="oaCtx">
+      <button data-ctx="short" class="active">Short context</button>
+      <button data-ctx="long">Long context</button>
+    </div>
+
+    <label>Input as</label>
+    <div class="ctxtoggle" id="oaUnit">
+      <button data-unit="tokens" class="active">Tokens</button>
+      <button data-unit="chars">Characters</button>
+      <button data-unit="words">Words</button>
+    </div>
+
+    <div class="row three">
+      <div>
+        <label>Input <span class="unitchip" data-uchip>tokens</span></label>
+        <input type="number" id="oaIn" min="0" step="1000" placeholder="0" />
+      </div>
+      <div>
+        <label>Cached input <span class="unitchip" data-uchip>tokens</span></label>
+        <input type="number" id="oaCached" min="0" step="1000" placeholder="0" />
+      </div>
+      <div>
+        <label>Output <span class="unitchip" data-uchip>tokens</span></label>
+        <input type="number" id="oaOut" min="0" step="1000" placeholder="0" />
+      </div>
+    </div>
+    <div class="hint" id="oaConvHint">Prices are per 1,000,000 tokens. Rough conversion: <b>1 token ≈ 4 characters ≈ 0.75 words</b> (English; varies by language &amp; model).</div>
+
+    <div class="breakdown" id="oaBreak"></div>
+
+    <div class="actions">
+      <button id="oaAdd">Add to session</button>
+      <button class="ghost" id="oaReset">Clear</button>
+    </div>
+  </section>
+
+  <!-- Sarvam -->
+  <section class="card">
+    <h2>Sarvam AI <span class="pill">priced in ₹</span></h2>
+
+    <label>Service</label>
+    <select id="svService"></select>
+
+    <label>Quantity <span class="unitchip" id="svUnitChip">—</span></label>
+    <input type="number" id="svQty" min="0" step="1" placeholder="0" />
+    <div class="hint" id="svHint"></div>
+
+    <div class="breakdown" id="svBreak"></div>
+
+    <div class="actions">
+      <button id="svAdd">Add to session</button>
+      <button class="ghost" id="svReset">Clear</button>
+    </div>
+  </section>
+
+  <!-- Session -->
+  <section class="session">
+    <h2>
+      Session
+      <span class="pill">running total of added calculations</span>
+      <span class="session-total" id="sessTotal">₹0.00</span>
+    </h2>
+    <table id="sessTable">
+      <thead>
+        <tr>
+          <th>Provider</th><th>Item</th><th>Details</th>
+          <th class="num">USD</th><th class="num">₹ Cost</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="sessBody">
+        <tr class="empty"><td colspan="6">No entries yet. Use "Add to session" on either calculator.</td></tr>
+      </tbody>
+    </table>
+    <div class="actions" style="margin-top:12px">
+      <button class="ghost" id="copyJson">Copy as JSON</button>
+      <button class="ghost" id="exportCsv">Export CSV</button>
+      <button class="danger" id="clearAll">Clear all</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- Pricing data ----------
+// OpenAI: USD per 1,000,000 tokens. null = not offered.
+const OPENAI = [
+  { id:'gpt-5.5',      name:'gpt-5.5',
+    short:{ in:5.00,  cached:0.50,  out:30.00 },
+    long: { in:10.00, cached:1.00,  out:45.00 } },
+  { id:'gpt-5.5-pro',  name:'gpt-5.5-pro',
+    short:{ in:30.00, cached:null,  out:180.00 },
+    long: { in:60.00, cached:null,  out:270.00 } },
+  { id:'gpt-5.4',      name:'gpt-5.4',
+    short:{ in:2.50,  cached:0.25,  out:15.00 },
+    long: { in:5.00,  cached:0.50,  out:22.50 } },
+  { id:'gpt-5.4-mini', name:'gpt-5.4-mini',
+    short:{ in:0.75,  cached:0.075, out:4.50 },
+    long: null },
+  { id:'gpt-5.4-nano', name:'gpt-5.4-nano',
+    short:{ in:0.20,  cached:0.02,  out:1.25 },
+    long: null },
+  { id:'gpt-5.4-pro',  name:'gpt-5.4-pro',
+    short:{ in:30.00, cached:null,  out:180.00 },
+    long: { in:60.00, cached:null,  out:270.00 } },
+
+  // Single-tier models (no long-context tier).
+  { id:'gpt-5.2',      name:'gpt-5.2',
+    short:{ in:1.75,  cached:0.175, out:14.00 },  long:null },
+  { id:'gpt-5.2-pro',  name:'gpt-5.2-pro',
+    short:{ in:21.00, cached:null,  out:168.00 }, long:null },
+  { id:'gpt-5.1',      name:'gpt-5.1',
+    short:{ in:1.25,  cached:0.125, out:10.00 },  long:null },
+  { id:'gpt-5',        name:'gpt-5',
+    short:{ in:1.25,  cached:0.125, out:10.00 },  long:null },
+  { id:'gpt-5-mini',   name:'gpt-5-mini',
+    short:{ in:0.25,  cached:0.025, out:2.00 },   long:null },
+  { id:'gpt-5-nano',   name:'gpt-5-nano',
+    short:{ in:0.05,  cached:0.005, out:0.40 },   long:null },
+  { id:'gpt-5-pro',    name:'gpt-5-pro',
+    short:{ in:15.00, cached:null,  out:120.00 }, long:null },
+  { id:'gpt-4.1',      name:'gpt-4.1',
+    short:{ in:2.00,  cached:0.50,  out:8.00 },   long:null },
+  { id:'gpt-4.1-mini', name:'gpt-4.1-mini',
+    short:{ in:0.40,  cached:0.10,  out:1.60 },   long:null },
+  { id:'gpt-4.1-nano', name:'gpt-4.1-nano',
+    short:{ in:0.10,  cached:0.025, out:0.40 },   long:null },
+  { id:'gpt-4o',       name:'gpt-4o',
+    short:{ in:2.50,  cached:1.25,  out:10.00 },  long:null },
+  { id:'gpt-4o-mini',  name:'gpt-4o-mini',
+    short:{ in:0.15,  cached:0.075, out:0.60 },   long:null },
+  { id:'o4-mini',      name:'o4-mini',
+    short:{ in:1.10,  cached:0.275, out:4.40 },   long:null },
+];
+
+// Sarvam: rates in ₹. unit = natural input unit. per = number of those units one rate covers.
+const SARVAM = [
+  { id:'tts-bulbul-v3',   name:'Text to Speech (Bulbul v3)',           rate:30,  unit:'characters', per:10000 },
+  { id:'tts-bulbul-v2',   name:'Text to Speech (Bulbul v2)',           rate:15,  unit:'characters', per:10000 },
+  { id:'vision',          name:'Sarvam Vision',                         rate:1.5, unit:'pages',      per:1 },
+  { id:'stt',             name:'Speech to Text',                        rate:30,  unit:'seconds',    per:3600 },
+  { id:'stt-diar',        name:'Speech to Text with Diarization',       rate:45,  unit:'seconds',    per:3600 },
+  { id:'stt-tr',          name:'Speech to Text & Translate',            rate:30,  unit:'seconds',    per:3600 },
+  { id:'stt-tr-diar',     name:'Speech to Text, Translate & Diarization', rate:45, unit:'seconds',  per:3600 },
+  { id:'translate-v1',    name:'Sarvam Translate V1',                   rate:20,  unit:'characters', per:10000 },
+  { id:'translate-mayura',name:'Translate Mayura V1',                   rate:20,  unit:'characters', per:10000 },
+  { id:'transliterate',   name:'Transliterate',                         rate:20,  unit:'characters', per:10000 },
+  { id:'lang-id',         name:'Language Identification',               rate:3.5, unit:'characters', per:10000 },
+];
+
+// ---------- USD → INR rate ----------
+let USD_INR = null;
+const rateVal  = document.getElementById('rateVal');
+const rateMeta = document.getElementById('rateMeta');
+
+async function fetchRate(){
+  rateMeta.textContent = 'fetching…';
+  const sources = [
+    { url:'https://api.frankfurter.app/latest?from=USD&to=INR',
+      pick:j => j?.rates?.INR, label:'frankfurter' },
+    { url:'https://open.er-api.com/v6/latest/USD',
+      pick:j => j?.rates?.INR, label:'open.er-api' },
+  ];
+  for(const s of sources){
+    try{
+      const r = await fetch(s.url);
+      if(!r.ok) continue;
+      const j = await r.json();
+      const v = s.pick(j);
+      if(typeof v === 'number' && v > 0){
+        USD_INR = v;
+        rateVal.textContent = v.toFixed(2);
+        rateMeta.textContent = `${s.label} · ${new Date().toLocaleTimeString()}`;
+        renderAll();
+        return;
+      }
+    }catch(e){ /* try next */ }
+  }
+  // All sources failed — let user enter manually.
+  USD_INR = USD_INR ?? 88;
+  rateVal.textContent = USD_INR.toFixed(2);
+  rateMeta.textContent = 'offline · click ↻ to retry (using fallback)';
+  renderAll();
+}
+document.getElementById('refreshRate').onclick = fetchRate;
+// Allow click-to-edit the rate manually.
+rateVal.addEventListener('click', () => {
+  const v = prompt('Set USD → INR rate manually:', USD_INR?.toFixed(2) ?? '88');
+  const n = parseFloat(v);
+  if(n > 0){ USD_INR = n; rateVal.textContent = n.toFixed(2); rateMeta.textContent = 'manual'; renderAll(); }
+});
+rateVal.style.cursor = 'pointer';
+rateVal.title = 'Click to set manually';
+
+// ---------- OpenAI calculator ----------
+const oaModel = document.getElementById('oaModel');
+const oaCtxBtns = [...document.querySelectorAll('#oaCtx button')];
+const oaUnitBtns = [...document.querySelectorAll('#oaUnit button')];
+const oaIn = document.getElementById('oaIn');
+const oaCached = document.getElementById('oaCached');
+const oaOut = document.getElementById('oaOut');
+const oaBreak = document.getElementById('oaBreak');
+const oaConvHint = document.getElementById('oaConvHint');
+let oaCtx = 'short';
+let oaUnit = 'tokens'; // tokens | chars | words
+
+// Rough OpenAI-style conversion (English baseline).
+const TOK_PER = { tokens:1, chars:1/4, words:1/0.75 };
+// i.e. 4 chars = 1 token, 0.75 words = 1 token.
+
+function toTokens(n){ return (n || 0) * TOK_PER[oaUnit]; }
+
+OPENAI.forEach(m => {
+  const o = document.createElement('option');
+  o.value = m.id; o.textContent = m.name; oaModel.appendChild(o);
+});
+
+function oaCurrent(){
+  const m = OPENAI.find(x => x.id === oaModel.value);
+  const tier = m[oaCtx];
+  return { m, tier };
+}
+
+function renderOA(){
+  const { m, tier } = oaCurrent();
+  // toggle long button availability
+  oaCtxBtns.forEach(b => {
+    const c = b.dataset.ctx;
+    const avail = !!m[c];
+    b.disabled = !avail;
+    b.classList.toggle('active', c === oaCtx && avail);
+  });
+  if(!m[oaCtx]){ oaCtx = 'short'; renderOA(); return; }
+
+  const cachedAvail = tier.cached !== null;
+  oaCached.disabled = !cachedAvail;
+  if(!cachedAvail) oaCached.value = '';
+
+  const inRaw = +oaIn.value || 0;
+  const cRaw  = cachedAvail ? (+oaCached.value || 0) : 0;
+  const oRaw  = +oaOut.value || 0;
+  const inTok = toTokens(inRaw);
+  const cTok  = toTokens(cRaw);
+  const oTok  = toTokens(oRaw);
+  const M = 1_000_000;
+  const usdIn  = (inTok / M) * tier.in;
+  const usdC   = cachedAvail ? (cTok / M) * tier.cached : 0;
+  const usdOut = (oTok / M) * tier.out;
+  const usdTotal = usdIn + usdC + usdOut;
+  const inrTotal = USD_INR ? usdTotal * USD_INR : 0;
+
+  // Reflect current unit in chips.
+  document.querySelectorAll('[data-uchip]').forEach(c => c.textContent = oaUnit);
+
+  const unitNote = oaUnit === 'tokens' ? '' :
+    ` <small style="color:var(--muted)">(${Math.round(inTok).toLocaleString()} / ${Math.round(cTok).toLocaleString()} / ${Math.round(oTok).toLocaleString()} tokens)</small>`;
+
+  oaBreak.innerHTML = `
+    <div class="line"><span>Input · ${tier.in.toFixed(3)} USD/M tok</span><b>$${usdIn.toFixed(4)}</b></div>
+    <div class="line"><span>Cached · ${cachedAvail ? tier.cached.toFixed(3)+' USD/M tok' : 'not offered'}</span><b>${cachedAvail ? '$'+usdC.toFixed(4) : '—'}</b></div>
+    <div class="line"><span>Output · ${tier.out.toFixed(3)} USD/M tok</span><b>$${usdOut.toFixed(4)}</b></div>
+    <div class="total"><span>Total · $${usdTotal.toFixed(4)} @ ₹${(USD_INR||0).toFixed(2)}/USD${unitNote}</span><span class="inr">₹${inrTotal.toFixed(2)}</span></div>
+  `;
+}
+
+oaModel.onchange = renderOA;
+[oaIn, oaCached, oaOut].forEach(e => e.addEventListener('input', renderOA));
+oaCtxBtns.forEach(b => b.onclick = () => { if(!b.disabled){ oaCtx = b.dataset.ctx; renderOA(); } });
+oaUnitBtns.forEach(b => b.onclick = () => {
+  oaUnit = b.dataset.unit;
+  oaUnitBtns.forEach(x => x.classList.toggle('active', x === b));
+  renderOA();
+});
+
+document.getElementById('oaReset').onclick = () => {
+  oaIn.value = oaCached.value = oaOut.value = '';
+  renderOA();
+};
+
+document.getElementById('oaAdd').onclick = () => {
+  const { m, tier } = oaCurrent();
+  const cachedAvail = tier.cached !== null;
+  const inRaw = +oaIn.value || 0;
+  const cRaw  = cachedAvail ? (+oaCached.value || 0) : 0;
+  const oRaw  = +oaOut.value || 0;
+  if(!inRaw && !cRaw && !oRaw) return;
+  const inTok = toTokens(inRaw), cTok = toTokens(cRaw), oTok = toTokens(oRaw);
+  const M = 1_000_000;
+  const usd = (inTok/M)*tier.in + (cachedAvail?(cTok/M)*tier.cached:0) + (oTok/M)*tier.out;
+  const unitLbl = oaUnit === 'tokens' ? 'tok' : oaUnit;
+  addSession({
+    provider:'OpenAI',
+    item: `${m.name} · ${oaCtx} ctx`,
+    details: `in ${inRaw.toLocaleString()} ${unitLbl} · cached ${cRaw.toLocaleString()} ${unitLbl} · out ${oRaw.toLocaleString()} ${unitLbl}` +
+             (oaUnit !== 'tokens' ? ` (≈${Math.round(inTok+cTok+oTok).toLocaleString()} tok)` : ''),
+    usd, inr: usd * (USD_INR || 0)
+  });
+};
+
+// ---------- Sarvam calculator ----------
+const svService = document.getElementById('svService');
+const svQty     = document.getElementById('svQty');
+const svUnitChip= document.getElementById('svUnitChip');
+const svHint    = document.getElementById('svHint');
+const svBreak   = document.getElementById('svBreak');
+
+SARVAM.forEach(s => {
+  const o = document.createElement('option');
+  o.value = s.id; o.textContent = s.name; svService.appendChild(o);
+});
+
+function svCurrent(){ return SARVAM.find(x => x.id === svService.value); }
+
+function renderSV(){
+  const s = svCurrent();
+  svUnitChip.textContent = s.unit;
+  const perLabel = s.per === 1 ? `per ${s.unit.replace(/s$/,'')}` : `per ${s.per.toLocaleString()} ${s.unit}`;
+  svHint.textContent = `Rate: ₹${s.rate} ${perLabel}`;
+  const qty = +svQty.value || 0;
+  const inr = (qty / s.per) * s.rate;
+  svBreak.innerHTML = `
+    <div class="line"><span>${qty.toLocaleString()} ${s.unit} × ₹${s.rate}/${s.per === 1 ? s.unit.replace(/s$/,'') : s.per.toLocaleString()+' '+s.unit}</span><b>—</b></div>
+    <div class="total"><span>Total</span><span class="inr">₹${inr.toFixed(2)}</span></div>
+  `;
+}
+
+svService.onchange = renderSV;
+svQty.addEventListener('input', renderSV);
+
+document.getElementById('svReset').onclick = () => { svQty.value = ''; renderSV(); };
+
+document.getElementById('svAdd').onclick = () => {
+  const s = svCurrent();
+  const qty = +svQty.value || 0;
+  if(!qty) return;
+  const inr = (qty / s.per) * s.rate;
+  addSession({
+    provider:'Sarvam',
+    item: s.name,
+    details: `${qty.toLocaleString()} ${s.unit}`,
+    usd: null, inr
+  });
+};
+
+// ---------- Voice Bot ----------
+const vbMins      = document.getElementById('vbMins');
+const vbTts       = document.getElementById('vbTts');
+const vbStt       = document.getElementById('vbStt');
+const vbLlm       = document.getElementById('vbLlm');
+const vbCtxBtns   = [...document.querySelectorAll('#vbCtx button')];
+const vbCachedPct = document.getElementById('vbCachedPct');
+const vbCustSec   = document.getElementById('vbCustSec');
+const vbTurns     = document.getElementById('vbTurns');
+const vbInTok     = document.getElementById('vbInTok');
+const vbOutTok    = document.getElementById('vbOutTok');
+const vbTtsOverride = document.getElementById('vbTtsOverride');
+const vbBreak     = document.getElementById('vbBreak');
+let vbCtx = 'short';
+
+// Populate dropdowns from SARVAM/OPENAI data.
+SARVAM.filter(s => s.unit === 'characters' && /Text to Speech/i.test(s.name)).forEach(s => {
+  const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; vbTts.appendChild(o);
+});
+SARVAM.filter(s => s.unit === 'seconds').forEach(s => {
+  const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; vbStt.appendChild(o);
+});
+OPENAI.forEach(m => {
+  const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; vbLlm.appendChild(o);
+});
+// Sensible default LLM for a voice bot: cheapest fast model if present.
+const defLlm = OPENAI.find(m => /nano|mini/.test(m.id)) || OPENAI[0];
+vbLlm.value = defLlm.id;
+
+function renderVB(){
+  const mins = +vbMins.value || 0;
+  const tts  = SARVAM.find(x => x.id === vbTts.value);
+  const stt  = SARVAM.find(x => x.id === vbStt.value);
+  const llm  = OPENAI.find(x => x.id === vbLlm.value);
+  if(!llm[vbCtx]){ vbCtx = 'short'; }
+  vbCtxBtns.forEach(b => {
+    const avail = !!llm[b.dataset.ctx];
+    b.disabled = !avail;
+    b.classList.toggle('active', b.dataset.ctx === vbCtx && avail);
+  });
+  const tier = llm[vbCtx];
+  const cachedAvail = tier.cached !== null;
+
+  const custSecPerMin = +vbCustSec.value || 0;
+  const turnsPerMin   = +vbTurns.value   || 0;
+  const inTokPerTurn  = +vbInTok.value   || 0;
+  const outTokPerTurn = +vbOutTok.value  || 0;
+  const cachedPct     = Math.min(100, Math.max(0, +vbCachedPct.value || 0));
+
+  // Totals over the call.
+  const totalTurns   = turnsPerMin * mins;
+  const sttSeconds   = custSecPerMin * mins;
+  const llmInTokens  = inTokPerTurn * totalTurns;
+  const llmOutTokens = outTokPerTurn * totalTurns;
+  const ttsCharsAuto = outTokPerTurn * 4 * totalTurns; // 1 tok ≈ 4 chars
+  const ttsCharsOverride = vbTtsOverride.value !== '' ? (+vbTtsOverride.value || 0) * mins : null;
+  const ttsChars = ttsCharsOverride != null ? ttsCharsOverride : ttsCharsAuto;
+
+  // Apply caching split: cachedPct of input tokens billed at cached rate (if model supports it).
+  const cachedTok = cachedAvail ? llmInTokens * cachedPct / 100 : 0;
+  const normalInTok = llmInTokens - cachedTok;
+
+  // Costs.
+  const M = 1_000_000;
+  const usdLlm = (normalInTok/M)*tier.in + (cachedTok/M)*(tier.cached || 0) + (llmOutTokens/M)*tier.out;
+  const inrLlm = usdLlm * (USD_INR || 0);
+  const inrTts = (ttsChars / tts.per) * tts.rate;
+  const inrStt = (sttSeconds / stt.per) * stt.rate;
+  const inrTotal = inrTts + inrStt + inrLlm;
+  const perMin = mins > 0 ? inrTotal / mins : 0;
+
+  // Render breakdown.
+  vbBreak.innerHTML = `
+    <div class="line"><span><b style="color:var(--text)">TTS</b> · ${tts.name} · ${Math.round(ttsChars).toLocaleString()} chars ${ttsCharsOverride != null ? '(override)' : '(auto)'}</span><b>₹${inrTts.toFixed(2)}</b></div>
+    <div class="line"><span><b style="color:var(--text)">STT</b> · ${stt.name} · ${Math.round(sttSeconds).toLocaleString()} sec</span><b>₹${inrStt.toFixed(2)}</b></div>
+    <div class="line"><span><b style="color:var(--text)">LLM</b> · ${llm.name} · ${vbCtx} · ${totalTurns.toFixed(1)} turns · in ${Math.round(llmInTokens).toLocaleString()} tok${cachedTok ? ` (${Math.round(cachedTok).toLocaleString()} cached)` : ''} · out ${Math.round(llmOutTokens).toLocaleString()} tok</span><b>$${usdLlm.toFixed(4)} = ₹${inrLlm.toFixed(2)}</b></div>
+    <div class="total">
+      <span>Total for ${mins} min call · per-minute <b style="color:var(--text)">₹${perMin.toFixed(2)}</b></span>
+      <span class="inr">₹${inrTotal.toFixed(2)}</span>
+    </div>
+  `;
+}
+
+[vbMins, vbTts, vbStt, vbLlm, vbCachedPct, vbCustSec, vbTurns, vbInTok, vbOutTok, vbTtsOverride]
+  .forEach(e => e.addEventListener('input', renderVB));
+vbTts.addEventListener('change', renderVB);
+vbStt.addEventListener('change', renderVB);
+vbLlm.addEventListener('change', renderVB);
+vbCtxBtns.forEach(b => b.onclick = () => { if(!b.disabled){ vbCtx = b.dataset.ctx; renderVB(); } });
+
+document.getElementById('vbReset').onclick = () => {
+  vbMins.value = 5; vbCustSec.value = 30; vbTurns.value = 4;
+  vbInTok.value = 500; vbOutTok.value = 80;
+  vbCachedPct.value = 0; vbTtsOverride.value = '';
+  vbCtx = 'short';
+  renderVB();
+};
+
+document.getElementById('vbAdd').onclick = () => {
+  const mins = +vbMins.value || 0;
+  if(!mins) return;
+  const tts = SARVAM.find(x => x.id === vbTts.value);
+  const stt = SARVAM.find(x => x.id === vbStt.value);
+  const llm = OPENAI.find(x => x.id === vbLlm.value);
+  const tier = llm[vbCtx];
+  const cachedAvail = tier.cached !== null;
+  const totalTurns = (+vbTurns.value || 0) * mins;
+  const sttSeconds = (+vbCustSec.value || 0) * mins;
+  const llmInTokens = (+vbInTok.value || 0) * totalTurns;
+  const llmOutTokens = (+vbOutTok.value || 0) * totalTurns;
+  const ttsChars = vbTtsOverride.value !== ''
+    ? (+vbTtsOverride.value || 0) * mins
+    : (+vbOutTok.value || 0) * 4 * totalTurns;
+  const cachedPct = Math.min(100, Math.max(0, +vbCachedPct.value || 0));
+  const cachedTok = cachedAvail ? llmInTokens * cachedPct / 100 : 0;
+  const normalInTok = llmInTokens - cachedTok;
+  const M = 1_000_000;
+  const usdLlm = (normalInTok/M)*tier.in + (cachedTok/M)*(tier.cached || 0) + (llmOutTokens/M)*tier.out;
+  const inrTts = (ttsChars / tts.per) * tts.rate;
+  const inrStt = (sttSeconds / stt.per) * stt.rate;
+  const inrLlm = usdLlm * (USD_INR || 0);
+  const inrTotal = inrTts + inrStt + inrLlm;
+
+  addSession({
+    provider: 'Voice Bot',
+    item: `${mins} min · ${llm.name} + ${tts.name.replace('Text to Speech ','TTS ')} + ${stt.name.replace('Speech to Text','STT')}`,
+    details: `${totalTurns.toFixed(1)} turns · TTS ${Math.round(ttsChars).toLocaleString()} chars · STT ${Math.round(sttSeconds)} sec · LLM ${Math.round(llmInTokens).toLocaleString()}/${Math.round(llmOutTokens).toLocaleString()} tok · ₹${(inrTotal/mins).toFixed(2)}/min`,
+    usd: usdLlm,
+    inr: inrTotal
+  });
+};
+
+// ---------- Session ----------
+const SESS_KEY = 'aiPriceCalc.session.v1';
+let session = JSON.parse(localStorage.getItem(SESS_KEY) || '[]');
+
+function addSession(entry){
+  session.push({ ...entry, ts: Date.now() });
+  persist();
+  renderSession();
+}
+
+function persist(){ localStorage.setItem(SESS_KEY, JSON.stringify(session)); }
+
+function renderSession(){
+  const body = document.getElementById('sessBody');
+  const total = session.reduce((a,e) => a + (e.inr || 0), 0);
+  document.getElementById('sessTotal').textContent = '₹' + total.toFixed(2);
+  if(!session.length){
+    body.innerHTML = `<tr class="empty"><td colspan="6">No entries yet. Use "Add to session" on either calculator.</td></tr>`;
+    return;
+  }
+  body.innerHTML = session.map((e,i) => `
+    <tr>
+      <td>${e.provider}</td>
+      <td>${escapeHtml(e.item)}</td>
+      <td style="color:var(--muted)">${escapeHtml(e.details)}</td>
+      <td class="num">${e.usd != null ? '$'+e.usd.toFixed(4) : '—'}</td>
+      <td class="num"><b>₹${e.inr.toFixed(2)}</b></td>
+      <td><button class="x" data-i="${i}" title="Remove">×</button></td>
+    </tr>
+  `).join('');
+  body.querySelectorAll('.x').forEach(b => b.onclick = () => {
+    session.splice(+b.dataset.i, 1); persist(); renderSession();
+  });
+}
+
+document.getElementById('clearAll').onclick = () => {
+  if(!session.length) return;
+  if(confirm('Clear all session entries?')){ session = []; persist(); renderSession(); }
+};
+
+document.getElementById('copyJson').onclick = async () => {
+  await navigator.clipboard.writeText(JSON.stringify(session, null, 2));
+  alert('Copied JSON to clipboard');
+};
+
+document.getElementById('exportCsv').onclick = () => {
+  if(!session.length) return;
+  const rows = [['provider','item','details','usd','inr','timestamp']];
+  session.forEach(e => rows.push([
+    e.provider, e.item, e.details,
+    e.usd != null ? e.usd.toFixed(6) : '',
+    e.inr.toFixed(2),
+    new Date(e.ts).toISOString()
+  ]));
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ai-price-session-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+};
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- Init ----------
+function renderAll(){ renderOA(); renderSV(); renderVB(); renderSession(); }
+renderAll();
+fetchRate();
+</script>
+</body>
+</html>
